@@ -52,7 +52,7 @@ If no project rules are present, baseline rules are still applied unless disable
 
 | Name | Default | Description |
 |---|---|---|
-| `cicd-sensor-version` | `v0.0.49` | Agent release to install; also supplies report tools when reusing an Agent. |
+| `cicd-sensor-version` | `v0.0.50` | Agent release to install; also supplies report tools when reusing an Agent. |
 | `manager-url` | `""` | Optional cicd-sensor manager URL. |
 | `manager-auth` | `manager-token` | Manager authentication: `manager-token` or `oidc`. |
 | `manager-token` | `""` | Bearer token required with `manager-url` in token mode. Cannot be combined with OIDC. |
