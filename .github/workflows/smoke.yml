@@ -25,8 +25,9 @@ jobs:
         id: sensor
         uses: ./
         with:
-          enable-html-report: "true"
-          enable-debug: "true"
+          enable-html-report: "false"
+          enable-attestation-artifact: "false"
+          enable-debug: "false"
           step-summary: ${{ matrix.mode }}
 
       - name: Workload
