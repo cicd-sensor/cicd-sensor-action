@@ -12,6 +12,11 @@ jobs:
   smoke:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [always, on-detection, never]
+        trigger: ["true", "false"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -22,11 +27,15 @@ jobs:
         with:
           enable-html-report: "true"
           enable-debug: "true"
+          step-summary: ${{ matrix.mode }}
 
       - name: Workload
+        env:
+          TRIGGER: ${{ matrix.trigger }}
         run: |
           set -euo pipefail
 
+          if [ "$TRIGGER" != "true" ]; then echo "skip workload"; exit 0; fi
           echo "::group::testevent triggers (cicd-sensor/testevent ruleset)"
           # testevent_domain_lookup: resolve the canary domain so the agent
           # sees a `domain` event for testevent.cicd-sensor.com.
