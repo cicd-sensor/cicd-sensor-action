@@ -105,9 +105,9 @@ inputs:
 
   artifact-name-suffix:
     description: >-
-      Optional suffix appended to every artifact name, for example
-      `${{ matrix.environment }}`, so matrix jobs upload distinguishable
-      artifacts (`cicd-sensor-report-<suffix>.html`,
+      Optional suffix appended to every artifact name, for example a
+      matrix value, so matrix jobs upload distinguishable artifacts
+      (`cicd-sensor-report-<suffix>.html`,
       `cicd-sensor-attestation-<suffix>`, `cicd-sensor-debug-<suffix>`).
       Empty keeps the default names.
     required: false
