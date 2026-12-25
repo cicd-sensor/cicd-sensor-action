@@ -13,6 +13,7 @@ import {
   renderProxySystemdRunArgs,
   validateManagerUrl,
   validateSocketPath,
+  validateStepSummaryMode,
   writeRepoDirectoryFiles,
 } from '../src/main.js';
 
@@ -29,6 +30,20 @@ describe('input validation', () => {
     assert.throws(() => validateManagerUrl('http://manager.example.com'), /must use https/);
     assert.throws(() => validateManagerUrl('not a url'), /not a valid URL/);
     assert.throws(() => validateManagerUrl('https://manager.example.com/\n--flag'), /whitespace or control/);
+  });
+});
+
+describe('step summary mode validation', () => {
+  it('accepts the documented modes', () => {
+    for (const value of ['always', 'on-detection', 'never']) {
+      assert.equal(validateStepSummaryMode(value), value);
+    }
+  });
+
+  it('rejects unknown modes', () => {
+    for (const value of ['', 'Always', 'on_detection', 'detected']) {
+      assert.throws(() => validateStepSummaryMode(value), /step-summary must be one of/);
+    }
   });
 });
 

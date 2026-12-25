@@ -101,6 +101,15 @@ function validateManagerAuth({ managerAuth, managerUrl, managerToken, idTokenAud
   }
 }
 
+const STEP_SUMMARY_MODES = ['always', 'on-detection', 'never'];
+
+function validateStepSummaryMode(value) {
+  if (!STEP_SUMMARY_MODES.includes(value)) {
+    throw new Error(`step-summary must be one of ${STEP_SUMMARY_MODES.join(', ')}`);
+  }
+  return value;
+}
+
 function validateAbsolutePath(value, label) {
   if (!value.startsWith('/')) throw new Error(`${label} must be absolute: ${value}`);
   rejectUnsafeArgValue(value, label);
@@ -190,6 +199,7 @@ const STATE = {
   enableHtmlReport: 'enableHtmlReport',
   enableAttestationArtifact: 'enableAttestationArtifact',
   enableDebug: 'enableDebug',
+  stepSummaryMode: 'stepSummaryMode',
   reusedExistingAgent: 'reusedExistingAgent',
   managedAgentStarted: 'managedAgentStarted',
   dockerProxyEnabled: 'dockerProxyEnabled',
@@ -624,6 +634,7 @@ async function main() {
   const enableHtmlReport = core.getBooleanInput('enable-html-report');
   const enableAttestationArtifact = core.getBooleanInput('enable-attestation-artifact');
   const enableDebug = core.getBooleanInput('enable-debug');
+  const stepSummaryMode = validateStepSummaryMode(core.getInput('step-summary') || 'always');
 
   validateManagerAuth({ managerAuth, managerUrl, managerToken, idTokenAudience });
 
@@ -673,6 +684,7 @@ async function main() {
   core.saveState(STATE.enableHtmlReport, enableHtmlReport ? 'true' : 'false');
   core.saveState(STATE.enableAttestationArtifact, enableAttestationArtifact ? 'true' : 'false');
   core.saveState(STATE.enableDebug, enableDebug ? 'true' : 'false');
+  core.saveState(STATE.stepSummaryMode, stepSummaryMode);
 
   // Project config / rules fetched via Contents API so the action can
   // run before `actions/checkout`.
@@ -751,5 +763,6 @@ export {
   repoContentsURL,
   validateManagerUrl,
   validateSocketPath,
+  validateStepSummaryMode,
   writeRepoDirectoryFiles,
 };
