@@ -280,12 +280,11 @@ function shouldWriteStepSummary(mode, { result, healthFailed }) {
   return true;
 }
 
-function emitResultAnnotation(result, summaryWritten) {
-  const hint = summaryWritten ? ' See the job step summary for details.' : '';
+function emitResultAnnotation(result) {
   if (result === 'detected') {
-    core.warning(`cicd-sensor detected suspicious activity.${hint}`);
+    core.warning('cicd-sensor detected suspicious activity.');
   } else if (result === 'terminated') {
-    core.error(`cicd-sensor terminated a process.${hint}`);
+    core.error('cicd-sensor terminated a process.');
   }
 }
 
@@ -484,7 +483,7 @@ async function main() {
   // result-log rendering belongs to cicd-sensorctl, not JavaScript.
   const overallResult = resultOk ? readOverallResult(resultLogPath) : '';
   const writeSummary = shouldWriteStepSummary(stepSummaryMode, { result: overallResult, healthFailed: tamperResult.tampered });
-  emitResultAnnotation(overallResult, writeSummary);
+  emitResultAnnotation(overallResult);
   try {
     if (writeSummary) {
       writeStepSummaryWithCtl({
