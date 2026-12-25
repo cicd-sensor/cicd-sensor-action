@@ -280,11 +280,12 @@ function shouldWriteStepSummary(mode, { result, healthFailed }) {
   return true;
 }
 
-function emitResultAnnotation(result) {
+function emitResultAnnotation(result, summaryWritten) {
+  const hint = summaryWritten ? ' See the job step summary for details.' : '';
   if (result === 'detected') {
-    core.warning('cicd-sensor detected suspicious activity. See the job step summary for details.');
+    core.warning(`cicd-sensor detected suspicious activity.${hint}`);
   } else if (result === 'terminated') {
-    core.error('cicd-sensor terminated a process. See the job step summary for details.');
+    core.error(`cicd-sensor terminated a process.${hint}`);
   }
 }
 
@@ -356,6 +357,8 @@ async function failWithDebugBundle({ outDir, reason, snapshotText, dockerProxyEn
         ctl,
         healthFailed: true,
       });
+    } else {
+      core.info(`Skipping step summary (step-summary: ${stepSummaryMode})`);
     }
   } catch (err) {
     core.warning(`tampered step summary failed: ${err && err.message ? err.message : err}`);
@@ -480,15 +483,18 @@ async function main() {
   // 5. Step summary. The action passes only trusted artifact URLs;
   // result-log rendering belongs to cicd-sensorctl, not JavaScript.
   const overallResult = resultOk ? readOverallResult(resultLogPath) : '';
-  emitResultAnnotation(overallResult);
+  const writeSummary = shouldWriteStepSummary(stepSummaryMode, { result: overallResult, healthFailed: tamperResult.tampered });
+  emitResultAnnotation(overallResult, writeSummary);
   try {
-    if (shouldWriteStepSummary(stepSummaryMode, { result: overallResult, healthFailed: tamperResult.tampered })) {
+    if (writeSummary) {
       writeStepSummaryWithCtl({
         ctl,
         resultLogPath: resultOk ? resultLogPath : '',
         healthFailed: tamperResult.tampered,
         htmlArtifactId: htmlArtifact?.id,
       });
+    } else {
+      core.info(`Skipping step summary (step-summary: ${stepSummaryMode}, result: ${overallResult || 'unavailable'})`);
     }
   } catch (err) {
     core.warning(`step summary write failed: ${err && err.message ? err.message : err}`);
