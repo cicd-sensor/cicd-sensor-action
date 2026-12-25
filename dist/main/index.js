@@ -31815,6 +31815,17 @@ function validateManagerAuth({ managerAuth, managerUrl, managerToken, idTokenAud
   }
 }
 
+// Characters GitHub rejects in artifact names. The suffix also becomes
+// part of the HTML report file name.
+const INVALID_ARTIFACT_NAME_CHARS = /[":<>|*?\\/\x00-\x1f\x7f]/;
+
+function validateArtifactNameSuffix(value) {
+  if (INVALID_ARTIFACT_NAME_CHARS.test(value)) {
+    throw new Error('artifact-name-suffix contains characters not allowed in artifact names');
+  }
+  return value;
+}
+
 function validateAbsolutePath(value, label) {
   if (!value.startsWith('/')) throw new Error(`${label} must be absolute: ${value}`);
   rejectUnsafeArgValue(value, label);
@@ -31904,6 +31915,7 @@ const STATE = {
   enableHtmlReport: 'enableHtmlReport',
   enableAttestationArtifact: 'enableAttestationArtifact',
   enableDebug: 'enableDebug',
+  artifactNameSuffix: 'artifactNameSuffix',
   reusedExistingAgent: 'reusedExistingAgent',
   managedAgentStarted: 'managedAgentStarted',
   dockerProxyEnabled: 'dockerProxyEnabled',
@@ -32338,6 +32350,7 @@ async function main() {
   const enableHtmlReport = getBooleanInput('enable-html-report');
   const enableAttestationArtifact = getBooleanInput('enable-attestation-artifact');
   const enableDebug = getBooleanInput('enable-debug');
+  const artifactNameSuffix = validateArtifactNameSuffix(getInput('artifact-name-suffix'));
 
   validateManagerAuth({ managerAuth, managerUrl, managerToken, idTokenAudience });
 
@@ -32387,6 +32400,7 @@ async function main() {
   saveState(STATE.enableHtmlReport, enableHtmlReport ? 'true' : 'false');
   saveState(STATE.enableAttestationArtifact, enableAttestationArtifact ? 'true' : 'false');
   saveState(STATE.enableDebug, enableDebug ? 'true' : 'false');
+  saveState(STATE.artifactNameSuffix, artifactNameSuffix);
 
   // Project config / rules fetched via Contents API so the action can
   // run before `actions/checkout`.
@@ -32454,4 +32468,4 @@ if (isDirectRun()) {
 
 
 
-export { appArmorLSMEnabled, fetchRepoDirectoryFiles, main, renderAgentSystemdRunArgs, renderAppArmorProfile, renderProjectStartArgs, renderProxySystemdRunArgs, repoContentsURL, setupDockerProxy, validateManagerAuth, validateManagerUrl, validateSocketPath, writeRepoDirectoryFiles };
+export { appArmorLSMEnabled, fetchRepoDirectoryFiles, main, renderAgentSystemdRunArgs, renderAppArmorProfile, renderProjectStartArgs, renderProxySystemdRunArgs, repoContentsURL, setupDockerProxy, validateArtifactNameSuffix, validateManagerAuth, validateManagerUrl, validateSocketPath, writeRepoDirectoryFiles };

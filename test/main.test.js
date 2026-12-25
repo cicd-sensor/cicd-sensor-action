@@ -11,6 +11,7 @@ import {
   renderAppArmorProfile,
   renderProjectStartArgs,
   renderProxySystemdRunArgs,
+  validateArtifactNameSuffix,
   validateManagerUrl,
   validateSocketPath,
   writeRepoDirectoryFiles,
@@ -29,6 +30,20 @@ describe('input validation', () => {
     assert.throws(() => validateManagerUrl('http://manager.example.com'), /must use https/);
     assert.throws(() => validateManagerUrl('not a url'), /not a valid URL/);
     assert.throws(() => validateManagerUrl('https://manager.example.com/\n--flag'), /whitespace or control/);
+  });
+});
+
+describe('artifact name suffix validation', () => {
+  it('accepts empty and typical matrix values', () => {
+    for (const value of ['', 'production', 'staging-ap-northeast-1', 'module_a.b', 'with space']) {
+      assert.equal(validateArtifactNameSuffix(value), value);
+    }
+  });
+
+  it('rejects characters GitHub does not allow in artifact names', () => {
+    for (const value of ['a"b', 'a:b', 'a<b', 'a>b', 'a|b', 'a*b', 'a?b', 'a\\b', 'a/b', 'a\nb', 'a\rb', 'a\x00b']) {
+      assert.throws(() => validateArtifactNameSuffix(value), /not allowed in artifact names/, JSON.stringify(value));
+    }
   });
 });
 

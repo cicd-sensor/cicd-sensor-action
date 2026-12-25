@@ -103,6 +103,16 @@ inputs:
     required: false
     default: "false"
 
+  artifact-name-suffix:
+    description: >-
+      Optional suffix appended to every artifact name, for example
+      `${{ matrix.environment }}`, so matrix jobs upload distinguishable
+      artifacts (`cicd-sensor-report-<suffix>.html`,
+      `cicd-sensor-attestation-<suffix>`, `cicd-sensor-debug-<suffix>`).
+      Empty keeps the default names.
+    required: false
+    default: ""
+
 # Only the attestation pair is exposed as outputs (html-report and
 # debug-bundle are consumed by humans through the UI). See README
 # "Outputs" for cross-job forwarding semantics. README also documents
