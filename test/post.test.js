@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { stepSummaryArgs } from '../src/post.js';
+import { artifactNames, stepSummaryArgs } from '../src/post.js';
 
 let oldEnv;
 
@@ -45,6 +45,26 @@ describe('step summary command', () => {
     const args = stepSummaryArgs({ htmlArtifactId: 987, healthFailed: true });
     assert.equal(args.includes('--output-file'), false);
     assert.equal(args.includes('--asset-base-url'), false);
+  });
+});
+
+describe('artifact names', () => {
+  it('keeps the default names without a suffix', () => {
+    assert.deepEqual(artifactNames(''), {
+      report: 'cicd-sensor-report',
+      reportFile: 'cicd-sensor-report.html',
+      attestation: 'cicd-sensor-attestation',
+      debug: 'cicd-sensor-debug',
+    });
+  });
+
+  it('appends the suffix to every artifact, including the HTML file name', () => {
+    assert.deepEqual(artifactNames('production'), {
+      report: 'cicd-sensor-report-production',
+      reportFile: 'cicd-sensor-report-production.html',
+      attestation: 'cicd-sensor-attestation-production',
+      debug: 'cicd-sensor-debug-production',
+    });
   });
 });
 

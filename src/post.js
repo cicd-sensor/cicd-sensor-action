@@ -39,6 +39,7 @@ const STATE = {
   enableHtmlReport: 'enableHtmlReport',
   enableAttestationArtifact: 'enableAttestationArtifact',
   enableDebug: 'enableDebug',
+  artifactNameSuffix: 'artifactNameSuffix',
   reusedExistingAgent: 'reusedExistingAgent',
   managedAgentStarted: 'managedAgentStarted',
   dockerProxyEnabled: 'dockerProxyEnabled',
@@ -47,9 +48,17 @@ const STATE = {
 const AGENT_UNIT_NAME = 'cicd-sensor-agent.service';
 const PROXY_UNIT_NAME = 'cicd-sensor-proxy.service';
 
-const ARTIFACT_REPORT = 'cicd-sensor-report';
-const ARTIFACT_ATTESTATION = 'cicd-sensor-attestation';
-const ARTIFACT_DEBUG = 'cicd-sensor-debug';
+// The HTML report is uploaded unarchived, so its file name is the
+// artifact name shown in the UI.
+function artifactNames(suffix = '') {
+  const tail = suffix ? `-${suffix}` : '';
+  return {
+    report: `cicd-sensor-report${tail}`,
+    reportFile: `cicd-sensor-report${tail}.html`,
+    attestation: `cicd-sensor-attestation${tail}`,
+    debug: `cicd-sensor-debug${tail}`,
+  };
+}
 
 const PROVIDER = 'github';
 const BIN = '/usr/local/bin/cicd-sensor';
@@ -294,7 +303,7 @@ function writeStepSummaryWithCtl({ ctl, resultLogPath, htmlArtifactId, healthFai
 // main
 // ─────────────────────────────────────────────────────────────────
 
-async function failWithDebugBundle({ outDir, reason, snapshotText, dockerProxyEnabled, includeSystemd, ctl }) {
+async function failWithDebugBundle({ outDir, reason, snapshotText, dockerProxyEnabled, includeSystemd, ctl, names }) {
   core.error(reason);
   const journalPath = path.join(outDir, 'cicd-sensor-agent.log');
   const proxyJournalPath = path.join(outDir, 'cicd-sensor-proxy.log');
@@ -314,7 +323,7 @@ async function failWithDebugBundle({ outDir, reason, snapshotText, dockerProxyEn
     .filter((p) => fs.existsSync(p) && fs.statSync(p).size > 0);
   if (bundle.length > 0) {
     try {
-      await uploadOne(client, ARTIFACT_DEBUG, outDir, bundle);
+      await uploadOne(client, names.debug, outDir, bundle);
     } catch (err) {
       core.warning(`debug artifact upload failed: ${err && err.message ? err.message : err}`);
     }
@@ -341,6 +350,7 @@ async function main() {
   const enableHtmlReport = core.getState(STATE.enableHtmlReport) === 'true';
   const enableAttestation = core.getState(STATE.enableAttestationArtifact) === 'true';
   const enableDebug = core.getState(STATE.enableDebug) === 'true';
+  const names = artifactNames(core.getState(STATE.artifactNameSuffix));
   const reusedExistingAgent = core.getState(STATE.reusedExistingAgent) === 'true';
   const dockerProxyEnabled = core.getState(STATE.dockerProxyEnabled) === 'true';
   const tmp = process.env.RUNNER_TEMP || '/tmp';
@@ -358,6 +368,7 @@ async function main() {
       dockerProxyEnabled,
       includeSystemd: !reusedExistingAgent,
       ctl,
+      names,
     });
   }
 
@@ -387,7 +398,7 @@ async function main() {
   const journalPath = path.join(outDir, 'cicd-sensor-agent.log');
   const proxyJournalPath = path.join(outDir, 'cicd-sensor-proxy.log');
   const resultLogPath = path.join(outDir, 'cicd-sensor-result-log.json');
-  const htmlPath = path.join(outDir, 'cicd-sensor-report.html');
+  const htmlPath = path.join(outDir, names.reportFile);
   const predicatePath = path.join(outDir, 'predicate.json');
   const systemctlPath = path.join(outDir, 'systemctl-show.txt');
   const runtimeEventPath = path.join(outDir, path.basename(DEBUG_RUNTIME_EVENT_PATH));
@@ -419,14 +430,14 @@ async function main() {
   if (enableHtmlReport && htmlOk) {
     try {
       // skipArchive keeps the HTML as a single file the UI opens inline.
-      htmlArtifact = await uploadOne(client, ARTIFACT_REPORT, outDir, [htmlPath], { skipArchive: true });
+      htmlArtifact = await uploadOne(client, names.report, outDir, [htmlPath], { skipArchive: true });
     } catch (err) {
       core.warning(`html artifact upload failed: ${err && err.message ? err.message : err}`);
     }
   }
   if (enableAttestation && predicateOk) {
     try {
-      attestationArtifact = await uploadOne(client, ARTIFACT_ATTESTATION, outDir, [predicatePath]);
+      attestationArtifact = await uploadOne(client, names.attestation, outDir, [predicatePath]);
     } catch (err) {
       core.warning(`attestation artifact upload failed: ${err && err.message ? err.message : err}`);
     }
@@ -436,7 +447,7 @@ async function main() {
       .filter((p) => fs.existsSync(p) && fs.statSync(p).size > 0);
     if (bundle.length > 0) {
       try {
-        await uploadOne(client, ARTIFACT_DEBUG, outDir, bundle);
+        await uploadOne(client, names.debug, outDir, bundle);
       } catch (err) {
         core.warning(`debug artifact upload failed: ${err && err.message ? err.message : err}`);
       }
@@ -529,5 +540,6 @@ if (isDirectRun()) {
 }
 
 export {
+  artifactNames,
   stepSummaryArgs,
 };
