@@ -18,6 +18,6 @@
     "@vercel/ncc": "0.45.1"
   },
   "overrides": {
-    "minimatch": "11.0.13"
+    "minimatch": "11.0.19"
   }
 }
