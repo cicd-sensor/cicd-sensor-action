@@ -39,6 +39,7 @@ const STATE = {
   enableHtmlReport: 'enableHtmlReport',
   enableAttestationArtifact: 'enableAttestationArtifact',
   enableDebug: 'enableDebug',
+  stepSummaryMode: 'stepSummaryMode',
   reusedExistingAgent: 'reusedExistingAgent',
   managedAgentStarted: 'managedAgentStarted',
   dockerProxyEnabled: 'dockerProxyEnabled',
@@ -258,6 +259,35 @@ function appendStepSummaryMarkdown(markdown) {
   fs.appendFileSync(summaryFile, markdown);
 }
 
+// Only the overall result is read here, to decide whether to write the
+// summary and which annotation to emit; rendering stays in cicd-sensorctl.
+function readOverallResult(resultLogPath) {
+  if (!resultLogPath) return '';
+  try {
+    const doc = JSON.parse(fs.readFileSync(resultLogPath, 'utf8'));
+    const result = doc?.result_summary?.result;
+    return typeof result === 'string' ? result : '';
+  } catch {
+    return '';
+  }
+}
+
+// Anything other than a confirmed pass, including a missing result, is
+// still written so a run without a result is never hidden.
+function shouldWriteStepSummary(mode, { result, healthFailed }) {
+  if (mode === 'never') return false;
+  if (mode === 'on-detection') return healthFailed || result !== 'passed';
+  return true;
+}
+
+function emitResultAnnotation(result) {
+  if (result === 'detected') {
+    core.warning('cicd-sensor detected suspicious activity.');
+  } else if (result === 'terminated') {
+    core.error('cicd-sensor matched a terminate rule.');
+  }
+}
+
 function stepSummaryArgs({ htmlArtifactId, healthFailed }) {
   const args = ['report', 'stepsummary'];
   const htmlUrl = artifactUrl(htmlArtifactId);
@@ -294,7 +324,7 @@ function writeStepSummaryWithCtl({ ctl, resultLogPath, htmlArtifactId, healthFai
 // main
 // ─────────────────────────────────────────────────────────────────
 
-async function failWithDebugBundle({ outDir, reason, snapshotText, dockerProxyEnabled, includeSystemd, ctl }) {
+async function failWithDebugBundle({ outDir, reason, snapshotText, dockerProxyEnabled, includeSystemd, ctl, stepSummaryMode }) {
   core.error(reason);
   const journalPath = path.join(outDir, 'cicd-sensor-agent.log');
   const proxyJournalPath = path.join(outDir, 'cicd-sensor-proxy.log');
@@ -321,10 +351,14 @@ async function failWithDebugBundle({ outDir, reason, snapshotText, dockerProxyEn
   }
 
   try {
-    writeStepSummaryWithCtl({
-      ctl,
-      healthFailed: true,
-    });
+    if (shouldWriteStepSummary(stepSummaryMode, { healthFailed: true })) {
+      writeStepSummaryWithCtl({
+        ctl,
+        healthFailed: true,
+      });
+    } else {
+      core.info(`Skipping step summary (step-summary: ${stepSummaryMode})`);
+    }
   } catch (err) {
     core.warning(`tampered step summary failed: ${err && err.message ? err.message : err}`);
   }
@@ -341,6 +375,7 @@ async function main() {
   const enableHtmlReport = core.getState(STATE.enableHtmlReport) === 'true';
   const enableAttestation = core.getState(STATE.enableAttestationArtifact) === 'true';
   const enableDebug = core.getState(STATE.enableDebug) === 'true';
+  const stepSummaryMode = core.getState(STATE.stepSummaryMode) || 'always';
   const reusedExistingAgent = core.getState(STATE.reusedExistingAgent) === 'true';
   const dockerProxyEnabled = core.getState(STATE.dockerProxyEnabled) === 'true';
   const tmp = process.env.RUNNER_TEMP || '/tmp';
@@ -358,6 +393,7 @@ async function main() {
       dockerProxyEnabled,
       includeSystemd: !reusedExistingAgent,
       ctl,
+      stepSummaryMode,
     });
   }
 
@@ -393,6 +429,9 @@ async function main() {
   const runtimeEventPath = path.join(outDir, path.basename(DEBUG_RUNTIME_EVENT_PATH));
 
   const resultOk = finishProjectAndEmitResultLog(socket, resultLogPath);
+  // Annotate before artifact work so a later I/O failure cannot hide it.
+  const overallResult = resultOk ? readOverallResult(resultLogPath) : '';
+  emitResultAnnotation(overallResult);
 
   let htmlOk = false;
   if (enableHtmlReport && resultOk) htmlOk = pipeIntoCtl(ctl, 'html', resultLogPath, htmlPath);
@@ -445,13 +484,18 @@ async function main() {
 
   // 5. Step summary. The action passes only trusted artifact URLs;
   // result-log rendering belongs to cicd-sensorctl, not JavaScript.
+  const writeSummary = shouldWriteStepSummary(stepSummaryMode, { result: overallResult, healthFailed: tamperResult.tampered });
   try {
-    writeStepSummaryWithCtl({
-      ctl,
-      resultLogPath: resultOk ? resultLogPath : '',
-      healthFailed: tamperResult.tampered,
-      htmlArtifactId: htmlArtifact?.id,
-    });
+    if (writeSummary) {
+      writeStepSummaryWithCtl({
+        ctl,
+        resultLogPath: resultOk ? resultLogPath : '',
+        healthFailed: tamperResult.tampered,
+        htmlArtifactId: htmlArtifact?.id,
+      });
+    } else {
+      core.info(`Skipping step summary (step-summary: ${stepSummaryMode})`);
+    }
   } catch (err) {
     core.warning(`step summary write failed: ${err && err.message ? err.message : err}`);
   }
@@ -529,5 +573,7 @@ if (isDirectRun()) {
 }
 
 export {
+  readOverallResult,
+  shouldWriteStepSummary,
   stepSummaryArgs,
 };

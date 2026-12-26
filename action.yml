@@ -103,6 +103,15 @@ inputs:
     required: false
     default: "false"
 
+  step-summary:
+    description: >-
+      When to write the job step summary: always, on-detection, or
+      never. on-detection skips it only when the result is passed;
+      detections, terminations, health check failures, and missing
+      results are still written.
+    required: false
+    default: "always"
+
 # Only the attestation pair is exposed as outputs (html-report and
 # debug-bundle are consumed by humans through the UI). See README
 # "Outputs" for cross-job forwarding semantics. README also documents
