@@ -150204,7 +150204,7 @@ function emitResultAnnotation(result) {
   if (result === 'detected') {
     warning('cicd-sensor detected suspicious activity.');
   } else if (result === 'terminated') {
-    core_error('cicd-sensor terminated a process.');
+    core_error('cicd-sensor matched a terminate rule.');
   }
 }
 
@@ -150349,6 +150349,9 @@ async function main() {
   const runtimeEventPath = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(outDir, __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.basename(DEBUG_RUNTIME_EVENT_PATH));
 
   const resultOk = finishProjectAndEmitResultLog(socket, resultLogPath);
+  // Annotate before artifact work so a later I/O failure cannot hide it.
+  const overallResult = resultOk ? readOverallResult(resultLogPath) : '';
+  emitResultAnnotation(overallResult);
 
   let htmlOk = false;
   if (enableHtmlReport && resultOk) htmlOk = pipeIntoCtl(ctl, 'html', resultLogPath, htmlPath);
@@ -150401,9 +150404,7 @@ async function main() {
 
   // 5. Step summary. The action passes only trusted artifact URLs;
   // result-log rendering belongs to cicd-sensorctl, not JavaScript.
-  const overallResult = resultOk ? readOverallResult(resultLogPath) : '';
   const writeSummary = shouldWriteStepSummary(stepSummaryMode, { result: overallResult, healthFailed: tamperResult.tampered });
-  emitResultAnnotation(overallResult);
   try {
     if (writeSummary) {
       writeStepSummaryWithCtl({
@@ -150413,7 +150414,7 @@ async function main() {
         htmlArtifactId: htmlArtifact?.id,
       });
     } else {
-      info(`Skipping step summary (step-summary: ${stepSummaryMode}, result: ${overallResult || 'unavailable'})`);
+      info(`Skipping step summary (step-summary: ${stepSummaryMode})`);
     }
   } catch (err) {
     warning(`step summary write failed: ${err && err.message ? err.message : err}`);

@@ -71,8 +71,13 @@ describe('step summary mode', () => {
 });
 
 describe('overall result', () => {
+  let dir;
+  let n = 0;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'result-')); });
+  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
   const write = (content) => {
-    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'result-')), 'result.json');
+    const file = path.join(dir, `result-${n++}.json`);
     fs.writeFileSync(file, content);
     return file;
   };
