@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { readOverallResult, shouldWriteStepSummary, stepSummaryArgs } from '../src/post.js';
+import { emitResultAnnotation, readOverallResult, shouldWriteStepSummary, stepSummaryArgs } from '../src/post.js';
 
 let oldEnv;
 
@@ -70,14 +70,39 @@ describe('step summary mode', () => {
   }
 });
 
+describe('result annotation', () => {
+  const capture = (result) => {
+    const lines = [];
+    const write = process.stdout.write;
+    process.stdout.write = (chunk) => { lines.push(String(chunk)); return true; };
+    try { emitResultAnnotation(result); } finally { process.stdout.write = write; }
+    return lines.join('');
+  };
+
+  it('emits a warning for detected', () => {
+    assert.match(capture('detected'), /^::warning::cicd-sensor detected suspicious activity\./);
+  });
+
+  it('emits an error for terminated without changing the exit code', () => {
+    const exitCode = process.exitCode;
+    assert.match(capture('terminated'), /^::error::cicd-sensor matched a terminate rule\./);
+    assert.equal(process.exitCode, exitCode);
+  });
+
+  it('emits nothing for other results', () => {
+    for (const result of ['passed', '', 'unknown']) {
+      assert.equal(capture(result), '');
+    }
+  });
+});
+
 describe('overall result', () => {
   let dir;
-  let n = 0;
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'result-')); });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
   const write = (content) => {
-    const file = path.join(dir, `result-${n++}.json`);
+    const file = path.join(dir, 'result.json');
     fs.writeFileSync(file, content);
     return file;
   };

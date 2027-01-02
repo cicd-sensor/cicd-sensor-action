@@ -63,6 +63,8 @@ If no project rules are present, baseline rules are still applied unless disable
 | `step-summary` | `always` | `always`, `on-detection`, or `never`. `on-detection` skips the step summary only for `passed` results. |
 | `socket-path` | `/run/cicd-sensor/agent.sock` | Agent control socket path. |
 
+`on-detection` still writes the summary for health check failures, tampering, and unavailable results. In every mode, including `never`, a `detected` result emits a warning annotation and a `terminated` result emits an error annotation.
+
 ## Manager authentication
 
 Omit all Manager inputs to keep using project-local configuration. With

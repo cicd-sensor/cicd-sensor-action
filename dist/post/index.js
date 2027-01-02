@@ -150494,4 +150494,4 @@ if (isDirectRun()) {
 
 
 
-export { readOverallResult, runPost, shouldWriteStepSummary, stepSummaryArgs, stopManagedAgent };
+export { emitResultAnnotation, readOverallResult, runPost, shouldWriteStepSummary, stepSummaryArgs, stopManagedAgent };

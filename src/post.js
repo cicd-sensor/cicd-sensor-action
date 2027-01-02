@@ -573,6 +573,7 @@ if (isDirectRun()) {
 }
 
 export {
+  emitResultAnnotation,
   readOverallResult,
   shouldWriteStepSummary,
   stepSummaryArgs,
