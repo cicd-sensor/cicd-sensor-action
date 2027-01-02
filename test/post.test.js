@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-import { stepSummaryArgs } from '../src/post.js';
+import { emitResultAnnotation, readOverallResult, shouldWriteStepSummary, stepSummaryArgs } from '../src/post.js';
 
 let oldEnv;
 
@@ -45,6 +47,75 @@ describe('step summary command', () => {
     const args = stepSummaryArgs({ htmlArtifactId: 987, healthFailed: true });
     assert.equal(args.includes('--output-file'), false);
     assert.equal(args.includes('--asset-base-url'), false);
+  });
+});
+
+describe('step summary mode', () => {
+  const cases = [
+    // [mode, result, healthFailed, expected]
+    ['always', 'passed', false, true],
+    ['always', 'detected', false, true],
+    ['on-detection', 'passed', false, false],
+    ['on-detection', 'detected', false, true],
+    ['on-detection', 'terminated', false, true],
+    ['on-detection', '', false, true],
+    ['on-detection', 'passed', true, true],
+    ['never', 'detected', false, false],
+    ['never', '', true, false],
+  ];
+  for (const [mode, result, healthFailed, expected] of cases) {
+    it(`${mode} with result=${result || '(none)'} healthFailed=${healthFailed} writes=${expected}`, () => {
+      assert.equal(shouldWriteStepSummary(mode, { result, healthFailed }), expected);
+    });
+  }
+});
+
+describe('result annotation', () => {
+  const capture = (result) => {
+    const lines = [];
+    const write = process.stdout.write;
+    process.stdout.write = (chunk) => { lines.push(String(chunk)); return true; };
+    try { emitResultAnnotation(result); } finally { process.stdout.write = write; }
+    return lines.join('');
+  };
+
+  it('emits a warning for detected', () => {
+    assert.match(capture('detected'), /^::warning::cicd-sensor detected suspicious activity\./);
+  });
+
+  it('emits an error for terminated without changing the exit code', () => {
+    const exitCode = process.exitCode;
+    assert.match(capture('terminated'), /^::error::cicd-sensor matched a terminate rule\./);
+    assert.equal(process.exitCode, exitCode);
+  });
+
+  it('emits nothing for other results', () => {
+    for (const result of ['passed', '', 'unknown']) {
+      assert.equal(capture(result), '');
+    }
+  });
+});
+
+describe('overall result', () => {
+  let dir;
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'result-')); });
+  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
+  const write = (content) => {
+    const file = path.join(dir, 'result.json');
+    fs.writeFileSync(file, content);
+    return file;
+  };
+
+  it('reads result_summary.result', () => {
+    assert.equal(readOverallResult(write('{"result_summary":{"result":"detected"}}')), 'detected');
+  });
+
+  it('returns empty when the result is missing or unreadable', () => {
+    assert.equal(readOverallResult(''), '');
+    assert.equal(readOverallResult('/nonexistent/result.json'), '');
+    assert.equal(readOverallResult(write('not json')), '');
+    assert.equal(readOverallResult(write('{"result_summary":{}}')), '');
   });
 });
 

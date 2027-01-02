@@ -60,7 +60,10 @@ If no project rules are present, baseline rules are still applied unless disable
 | `enable-html-report` | `true` | Upload the `cicd-sensor-report` HTML artifact. |
 | `enable-attestation-artifact` | `true` | Upload the `cicd-sensor-attestation` predicate artifact. |
 | `enable-debug` | `false` | Upload debug logs, Runtime Event Log output, and raw result data. |
+| `step-summary` | `always` | `always`, `on-detection`, or `never`. `on-detection` skips the step summary only for `passed` results. |
 | `socket-path` | `/run/cicd-sensor/agent.sock` | Agent control socket path. |
+
+`on-detection` still writes the summary for health check failures, tampering, and unavailable results. In every mode, including `never`, a `detected` result emits a warning annotation and a `terminated` result emits an error annotation.
 
 ## Manager authentication
 
